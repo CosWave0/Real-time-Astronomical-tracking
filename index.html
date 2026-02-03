@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Real-Time Sky Map – Kolkata</title>
+
+<style>
+body{
+  margin:0;
+  background:#000010;
+  color:white;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  height:100vh;
+  font-family:Arial,sans-serif;
+}
+canvas{
+  background:radial-gradient(circle at center,#001030,#000010);
+  border-radius:50%;
+}
+.info{
+  position:absolute;
+  top:10px;
+  text-align:center;
+  font-size:14px;
+  color:#ccc;
+}
+</style>
+</head>
+
+<body>
+
+<div class="info">
+  Real-Time Astronomical Sky<br>
+  Location: Kolkata (22.57°N, 88.36°E)
+</div>
+
+<canvas id="sky" width="600" height="600"></canvas>
+
+<script>
+const canvas = document.getElementById("sky");
+const ctx = canvas.getContext("2d");
+
+const LAT = 22.5726 * Math.PI/180;
+const LON = 88.3639;
+
+const constellations = [
+  {name:"Orion", ra:83, dec:-5},
+  {name:"Ursa Major", ra:165, dec:55},
+  {name:"Cassiopeia", ra:15, dec:60},
+  {name:"Leo", ra:170, dec:15},
+  {name:"Taurus", ra:68, dec:16},
+  {name:"Scorpius", ra:247, dec:-26},
+  {name:"Cygnus", ra:310, dec:40}
+];
+
+// Julian Date
+function julianDate(date){
+  return date/86400000 + 2440587.5;
+}
+
+// Local Sidereal Time (degrees)
+function localSiderealTime(date){
+  const jd = julianDate(date);
+  const d = jd - 2451545.0;
+  let gst = 280.46061837 + 360.98564736629 * d;
+  let lst = (gst + LON) % 360;
+  return lst;
+}
+
+// Convert RA/Dec → Alt/Az
+function raDecToAltAz(ra, dec, lst){
+  const ha = (lst - ra) * Math.PI/180;
+  dec *= Math.PI/180;
+
+  const alt = Math.asin(
+    Math.sin(dec)*Math.sin(LAT) +
+    Math.cos(dec)*Math.cos(LAT)*Math.cos(ha)
+  );
+
+  const az = Math.atan2(
+    -Math.sin(ha),
+    Math.tan(dec)*Math.cos(LAT) -
+    Math.sin(LAT)*Math.cos(ha)
+  );
+
+  return {alt, az};
+}
+
+// Draw sky
+function drawSky(){
+  ctx.clearRect(0,0,600,600);
+
+  // horizon circle
+  ctx.strokeStyle="#333";
+  ctx.lineWidth=2;
+  ctx.beginPath();
+  ctx.arc(300,300,290,0,Math.PI*2);
+  ctx.stroke();
+
+  const lst = localSiderealTime(Date.now());
+
+  ctx.font="14px Arial";
+  ctx.fillStyle="#00ccff";
+
+  constellations.forEach(c=>{
+    const pos = raDecToAltAz(c.ra,c.dec,lst);
+
+    if(pos.alt>0){
+      const r = (Math.PI/2 - pos.alt)/(Math.PI/2) * 290;
+      const x = 300 + r*Math.sin(pos.az);
+      const y = 300 - r*Math.cos(pos.az);
+
+      ctx.beginPath();
+      ctx.arc(x,y,3,0,Math.PI*2);
+      ctx.fill();
+
+      ctx.fillText(c.name,x+6,y-6);
+    }
+  });
+}
+
+setInterval(drawSky,1000);
+drawSky();
+</script>
+
+</body>
+</html>
